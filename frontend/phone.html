@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport"/>
+    <meta content="telephone=no" name="format-detection"/>
+    <title>Skyvan</title>
+</head>
+<body>
+<main id="phone">
+    <h1>Skyvan</h1>
+    <p id="status" role="status">Connecting…</p>
+    <section id="home" hidden>
+        <label class="btn primary">Choose files to send<input id="pick" type="file" multiple/></label>
+        <p class="hint">Keep this page open and your screen on while files are moving.</p>
+    </section>
+    <section id="job" hidden>
+        <h2 id="jobname"></h2>
+        <progress id="bar" max="1" value="0"></progress>
+        <p id="jobinfo" class="hint"></p>
+        <button id="stop" class="btn" type="button">Cancel</button>
+    </section>
+    <section id="offers"></section>
+    <section id="ready"></section>
+</main>
+<script src="./src/phone/main.ts" type="module"></script>
+</body>
+</html>

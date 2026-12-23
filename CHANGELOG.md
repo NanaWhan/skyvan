@@ -5,6 +5,10 @@ say so. Dates are when the change shipped as a downloadable build.
 
 ## Unreleased
 
+Phones can now send and receive files. Connect a phone shows a QR code that opens a page in the
+phone's browser, with nothing to install. The README explains how this is protected and where it is
+weaker than a transfer between two computers.
+
 Raven is now called Skyvan. The network protocol and the settings folder took the new name too, so
 Skyvan does not talk to a Raven build, and devices need to pair again. The app has a new icon, and a cargo plane carries your files across
 the screen during a transfer.

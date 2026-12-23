@@ -172,12 +172,15 @@ func (r *Receiver) sinkFor(peer string) FileSink {
 			return s
 		}
 	}
-	return &dirSink{pr: newPathResolver(r.Dir)}
+	return NewDirSink(r.Dir)
 }
 
 // dirSink is the default FileSink: files land under a directory, with folder
 // structure rebuilt from Rel and collisions renamed (see pathResolver).
 type dirSink struct{ pr *pathResolver }
+
+// NewDirSink returns the default FileSink, saving under dir.
+func NewDirSink(dir string) FileSink { return &dirSink{pr: newPathResolver(dir)} }
 
 func (s *dirSink) Create(name, rel string, size int64) (FileTarget, error) {
 	outPath, label, err := s.pr.resolve(fileMeta{Name: name, Rel: rel, Size: size})

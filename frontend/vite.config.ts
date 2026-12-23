@@ -5,5 +5,5 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   // The app runs in the system webview, which on an older Mac is an older Safari.
-  build: { target: 'safari14' }
+  build: { target: 'safari14', rolldownOptions: { input: ['index.html', 'phone.html'] } }
 })

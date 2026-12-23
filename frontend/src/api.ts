@@ -5,6 +5,7 @@ export interface Status { listening: boolean; ip: string; port: number; saveDir:
 export interface Config { deviceName: string; saveDir: string; theme: string; port: number; autoAcceptPaired: boolean }
 export interface ReceiverInfo { name: string; addr: string }
 export interface IncomingFile { name: string; size: number; rel?: string }
+export interface PhoneLink { ip: string; url: string; size: number; path: string }
 export interface PairedDevice { name: string; fingerprint: string; pairedAt: number; lastSeen: number }
 
 export const api = {
@@ -27,6 +28,9 @@ export const api = {
   forgetDevice: (fingerprint: string): Promise<void> => Backend.ForgetDevice(fingerprint),
   setAutoAcceptPaired: (on: boolean): Promise<void> => Backend.SetAutoAcceptPaired(on),
   cancelTransfer: (id: string): Promise<void> => Backend.CancelTransfer(id),
+  startPhone: async (): Promise<PhoneLink[]> => ((await Backend.StartPhone()) as unknown as PhoneLink[]) ?? [],
+  stopPhone: (): Promise<void> => Backend.StopPhone(),
+  sendToPhone: (paths: string[]): Promise<void> => Backend.SendToPhone(paths),
   checkPaths: async (paths: string[]): Promise<Record<string, boolean>> => ((await Backend.CheckPaths(paths)) as unknown as Record<string, boolean>) ?? {},
 }
 
@@ -35,14 +39,6 @@ export const onEvent = EventsOn
 // handle the whole window ourselves and don't need Wails' CSS-target tracking.
 export const onFileDrop = OnFileDrop
 export const offFileDrop = OnFileDropOff
-
-export function humanBytes(n: number): string {
-  if (n < 1024) return `${n} B`
-  const u = ['KiB', 'MiB', 'GiB', 'TiB', 'PiB']
-  let v = n, i = -1
-  do { v /= 1024; i++ } while (v >= 1024 && i < u.length - 1)
-  return `${v.toFixed(1)} ${u[i]}`
-}
 
 export function fileName(p: string): string {
   const parts = p.split(/[\\/]/)
@@ -70,10 +66,4 @@ export function cleanText(s: string, max = 200): string {
   return out.length > max ? out.slice(0, max - 1) + '…' : out
 }
 
-export function etaText(bytes: number, size: number, bps: number): string {
-  if (bps <= 0 || bytes >= size) return ''
-  const secs = Math.max(1, Math.round((size - bytes) / bps))
-  if (secs < 60) return `about ${secs}s left`
-  const m = Math.round(secs / 60)
-  return `about ${m}m left`
-}
+export { humanBytes, etaText } from './format'

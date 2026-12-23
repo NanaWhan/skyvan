@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, onEvent, onFileDrop, offFileDrop, humanBytes, etaText, cleanText, Status, Config, ReceiverInfo, IncomingFile } from './api'
-import { SkyvanMark, SkyvanFlight, Gear, Monitor, ArrowUp, ArrowDown, FolderGlyph, Chevron } from './icons'
-import { Onboarding, Settings, AcceptPrompt, SendPicker, PairingDialog } from './screens'
-import type { PairedDevice } from './api'
+import { SkyvanMark, SkyvanFlight, Gear, Monitor, Phone, ArrowUp, ArrowDown, FolderGlyph, Chevron } from './icons'
+import { Onboarding, Settings, AcceptPrompt, SendPicker, PairingDialog, PhoneDialog } from './screens'
+import type { PairedDevice, PhoneLink } from './api'
 
 type Dir = 'send' | 'receive'
 // Xfer tracks one transfer session. For folder/multi-file sessions, totalBytes is
@@ -86,6 +86,8 @@ export default function App() {
   // automatically once pairing succeeds, instead of making the user start over.
   const pendingSend = useRef<{ target: string; paths: string[] } | null>(null)
   const [paired, setPaired] = useState<PairedDevice[]>([])
+  const [phone, setPhone] = useState('')
+  const [phoneLinks, setPhoneLinks] = useState<PhoneLink[] | null>(null)
 
   const devicesRef = useRef<ReceiverInfo[]>([])
   devicesRef.current = devices
@@ -133,6 +135,12 @@ export default function App() {
       onEvent('incoming:request', (r: any) => setIncoming(r as Incoming)),
       onEvent('incoming:timeout', (d: any) => setIncoming((prev) => (prev && prev.id === d?.id ? null : prev))),
       onEvent('incoming:auto', (d: any) => pushToast(`Receiving from ${cleanText(d?.peer || 'device')}`)),
+      onEvent('phone:state', (d: any) => {
+        const name = d.state === 'connected' ? cleanText(d.name) : ''
+        setPhone(name)
+        if (d.state !== 'waiting') setPhoneLinks(null)
+        if (name) pushToast(`${name} connected`)
+      }),
       onEvent('pairing:code', (d: any) => {
         setSendPaths(null) // close the send picker so the code is visible on the sender
         setPairing({ id: d.id, peer: d.peer, code: d.code, incoming: !!d.incoming })
@@ -253,6 +261,13 @@ export default function App() {
   const onForget = (fp: string) => api.forgetDevice(fp).then(() => api.listPaired().then(setPaired)).catch(() => {})
   const onSetAutoAccept = (on: boolean) => { api.setAutoAcceptPaired(on); setStatus((s) => (s ? { ...s, autoAcceptPaired: on } : s)) }
 
+  const connectPhone = () => api.startPhone().then(setPhoneLinks).catch((e) => pushToast(String(e)))
+  const sendToPhone = () => {
+    const paths = sendPaths || []
+    setSendPaths(null)
+    if (paths.length) api.sendToPhone(paths).catch((e) => pushToast(String(e)))
+  }
+
   const startSend = (target: string) => {
     const paths = sendPaths || []
     setSendPaths(null)
@@ -329,7 +344,8 @@ export default function App() {
               {incoming && config && <AcceptPrompt incoming={incoming} saveDir={config.saveDir}
                 onRespond={(id, ok) => { api.respondToIncoming(id, ok); setIncoming(null) }} />}
             </div>
-            <Rail status={status} devices={devices} discovering={discovering} onRefresh={refreshDevices} onPick={pickFiles} />
+            <Rail status={status} devices={devices} discovering={discovering} onRefresh={refreshDevices} onPick={pickFiles}
+              phone={phone} onConnectPhone={connectPhone} onDropPhone={() => api.stopPhone()} />
           </div>
           <History rows={history} filter={filter} setFilter={setFilter}
             search={search} setSearch={setSearch} maskNames={maskNames} toggleMask={toggleMask}
@@ -341,8 +357,11 @@ export default function App() {
       {sendPaths && (
         <SendPicker paths={sendPaths} devices={devices} discovering={discovering} pairedFPs={paired.map((d) => d.name)}
           onRefresh={refreshDevices} onClose={() => setSendPaths(null)} onSend={(target) => startSend(target)}
+          phone={phone} onSendPhone={sendToPhone}
           onPair={startPair} onAddFiles={pickFiles} onAddFolder={pickFolder} onRemove={removePath} />
       )}
+
+      {phoneLinks && <PhoneDialog links={phoneLinks} onClose={() => { setPhoneLinks(null); api.stopPhone() }} />}
 
       {pairing && <PairingDialog pairing={pairing} onRespond={(id, ok) => {
         api.confirmPairing(id, ok)
@@ -422,8 +441,9 @@ function Flight({ x, displayPeer, onCancel }: { x: Xfer; displayPeer: (p: string
   )
 }
 
-function Rail({ status, devices, discovering, onRefresh, onPick }: {
+function Rail({ status, devices, discovering, onRefresh, onPick, phone, onConnectPhone, onDropPhone }: {
   status: Status | null; devices: ReceiverInfo[]; discovering: boolean; onRefresh: () => void; onPick: (addr: string) => void
+  phone: string; onConnectPhone: () => void; onDropPhone: () => void
 }) {
   return (
     <div className="rail">
@@ -446,6 +466,16 @@ function Rail({ status, devices, discovering, onRefresh, onPick }: {
           </div>
         ))}
         <div className="addln" onClick={onRefresh}>Refresh</div>
+      </div>
+      <div className="divider" />
+      <div>
+        <div className="lbl">Phone</div>
+        {phone ? (
+          <div className="nrow" onClick={() => onPick('')}>
+            <span className="ic"><Phone size={18} /></span><span className="dn">{phone}</span>
+            <button className="rowbtn forget" onClick={(e) => { e.stopPropagation(); onDropPhone() }}>Disconnect</button>
+          </div>
+        ) : <button className="linkbtn" onClick={onConnectPhone}>Connect a phone</button>}
       </div>
     </div>
   )

@@ -17,6 +17,7 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"skyvan/phone"
 	"skyvan/transfer"
 )
 
@@ -56,6 +57,7 @@ type App struct {
 	cfg       Config
 	listenIP  string
 	listening bool
+	phone     *phone.Session
 
 	pending sync.Map // incoming-request / pairing id -> chan bool
 	cancels sync.Map // transfer id -> context cancel func (for CancelTransfer)
@@ -89,6 +91,7 @@ func (a *App) startup(ctx context.Context) {
 }
 
 func (a *App) shutdown(ctx context.Context) {
+	a.StopPhone()
 	if a.cancel != nil {
 		a.cancel()
 	}
@@ -388,7 +391,12 @@ func (a *App) confirmAccept(peerFP, peerName string, files []transfer.IncomingFi
 		runtime.EventsEmit(a.ctx, "incoming:auto", map[string]interface{}{"peer": peerName, "count": len(files)})
 		return true
 	}
+	return a.askAccept(a.ctx, peerName, files)
+}
 
+// askAccept shows the accept prompt and blocks until it is answered, times out,
+// or ctx ends because the sender gave up.
+func (a *App) askAccept(ctx context.Context, peerName string, files []transfer.IncomingFile) bool {
 	id := fmt.Sprintf("in-%d", atomic.AddInt64(&a.counter, 1))
 	ch := make(chan bool, 1)
 	a.pending.Store(id, ch)
@@ -409,6 +417,9 @@ func (a *App) confirmAccept(peerFP, peerName string, files []transfer.IncomingFi
 	case ok := <-ch:
 		return ok
 	case <-time.After(60 * time.Second):
+		runtime.EventsEmit(a.ctx, "incoming:timeout", map[string]string{"id": id})
+		return false
+	case <-ctx.Done():
 		runtime.EventsEmit(a.ctx, "incoming:timeout", map[string]string{"id": id})
 		return false
 	case <-a.ctx.Done():

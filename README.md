@@ -69,7 +69,27 @@ the person at it: a device you trust can still send you a file you did not want,
 is why the accept prompt asks every time and can be left on.
 
 The whole transfer core is written against the Go standard library, including all the
-cryptography. There are no third-party crypto dependencies to audit or trust.
+cryptography. There are no third-party crypto dependencies to audit or trust. The phone
+feature below is separate from that core and does use two.
+
+## Phones
+
+Click Connect a phone and scan the QR code with an iPhone or Android phone on the same Wi-Fi.
+A page opens in the phone's browser, with nothing to install, and files can go both ways.
+Files from the phone still ask before they land. Keep the page open and the screen on while
+files are moving. A phone can send files of any size, but can receive at most 2 GB at once,
+because its browser has to hold them until you save them.
+
+This is weaker than a transfer between two computers, so here is what it does. The QR code
+holds a one-time key, in the part of the link that browsers never send over the network, and
+everything the phone and computer say to each other is encrypted with it, using
+XChaCha20-Poly1305 from Go's `x/crypto` and `noble-ciphers`. Someone listening on the Wi-Fi
+cannot read your files. But the page itself arrives over plain HTTP, because phone browsers do
+not trust a certificate made by a home computer. Someone able to change traffic on your network,
+not just listen, could change that page and get at the files. Use it on a network you trust.
+
+It is off until you ask for it. Each code works for one phone and expires after ten minutes if
+nobody scans it, and Disconnect or closing Skyvan ends it.
 
 ## Install
 
@@ -184,7 +204,7 @@ Wi-Fi takes as long as it takes and is never cut off partway.
 ## Layout
 
 The transfer core is `transfer`, standard library only, shared by both the
-app and the command-line tool. `cmd/skyvan-cli` is the command-line tool. `main.go` and
+app and the command-line tool. `phone` serves the page a phone opens. `cmd/skyvan-cli` is the command-line tool. `main.go` and
 `app.go` are the Wails app: the window, the methods the interface can call, the events
 it emits, and where settings are stored. `frontend` is the React interface. The
 product and interaction design is written up in `docs/DESIGN.md`, and the credits for

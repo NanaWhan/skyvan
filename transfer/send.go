@@ -65,9 +65,18 @@ func dialTLS(ctx context.Context, target string, id *Identity, verify VerifyFunc
 // SendV3 streams files at the given paths to a PAIRED target. It expands folders
 // and then hands the result to SendFiles, which is the source-agnostic core.
 func SendV3(ctx context.Context, target string, paths []string, id *Identity, paired *PairedStore, obs Observer, dialTimeout time.Duration) error {
-	items, err := expand(paths)
+	files, err := FilesFromPaths(paths)
 	if err != nil {
 		return err
+	}
+	return SendFiles(ctx, target, files, id, paired, obs, dialTimeout)
+}
+
+// FilesFromPaths expands files and folders on disk into a list ready to send.
+func FilesFromPaths(paths []string) ([]SendFile, error) {
+	items, err := expand(paths)
+	if err != nil {
+		return nil, err
 	}
 	files := make([]SendFile, len(items))
 	for i, it := range items {
@@ -77,7 +86,7 @@ func SendV3(ctx context.Context, target string, paths []string, id *Identity, pa
 			Open: func() (io.ReadCloser, error) { return os.Open(p) },
 		}
 	}
-	return SendFiles(ctx, target, files, id, paired, obs, dialTimeout)
+	return files, nil
 }
 
 // SendFiles streams files to a PAIRED target over mutual TLS, after the receiver

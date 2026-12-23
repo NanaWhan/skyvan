@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { Config, Status, IncomingFile, ReceiverInfo, PairedDevice, humanBytes, fileName, cleanText } from './api'
-import { SkyvanMark, Wifi, FileGlyph, FolderGlyph, ArrowDown, Monitor, Chevron, Link2, CheckShield } from './icons'
+import { Config, Status, IncomingFile, ReceiverInfo, PairedDevice, PhoneLink, humanBytes, fileName, cleanText } from './api'
+import { SkyvanMark, Wifi, FileGlyph, FolderGlyph, ArrowDown, Monitor, Phone, Chevron, Link2, CheckShield } from './icons'
 import interLicense from './licenses/inter.txt?raw'
 import spaceGroteskLicense from './licenses/space-grotesk.txt?raw'
+import nobleLicense from './licenses/noble-ciphers.txt?raw'
+import qrLicense from './licenses/qr.txt?raw'
 import reactLicense from './licenses/react.txt?raw'
 import wailsLicense from './licenses/wails.txt?raw'
 
@@ -81,10 +83,33 @@ function shortFP(fp: string): string {
   return (up.match(/.{1,2}/g) || []).join(':')
 }
 
+/* ---------------- Phone ---------------- */
+export function PhoneDialog({ links, onClose }: { links: PhoneLink[]; onClose: () => void }) {
+  const [at, setAt] = useState(0)
+  const link = links[at]
+  return (
+    <div className="scrim fixed" onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
+      <div className="sheet phone" role="dialog" aria-modal="true" aria-label="Connect a phone">
+        <h3>Connect a phone</h3>
+        <div className="sub">Join the same Wi-Fi, then scan this with your phone's camera. Nothing to install.</div>
+        <svg className="qr" viewBox={`-4 -4 ${link.size + 8} ${link.size + 8}`} role="img" aria-label="QR code" shapeRendering="crispEdges">
+          <rect x="-4" y="-4" width="100%" height="100%" fill="#fff" /><path d={link.path} fill="#000" />
+        </svg>
+        <div className="phoneaddr">{link.ip}</div>
+        {links.length > 1 && <button className="linkbtn" onClick={() => setAt((at + 1) % links.length)}>Page not loading? Try another address ({at + 1} of {links.length})</button>}
+        <p className="phonenote">The code works for one phone and expires in 10 minutes. Use it on a network you trust.</p>
+        <button className="btn ghost sm" autoFocus onClick={onClose}>Cancel</button>
+      </div>
+    </div>
+  )
+}
+
 /* ---------------- Acknowledgements ---------------- */
 const credits = [
   { name: 'Inter', use: 'body font, OFL 1.1', text: interLicense },
   { name: 'Space Grotesk', use: 'heading font, OFL 1.1', text: spaceGroteskLicense },
+  { name: 'noble-ciphers', use: 'phone encryption, MIT', text: nobleLicense },
+  { name: 'rsc.io/qr and x/crypto', use: 'QR codes and phone encryption, BSD', text: qrLicense },
   { name: 'React', use: 'interface, MIT', text: reactLicense },
   { name: 'Wails', use: 'desktop framework, MIT', text: wailsLicense },
 ]
@@ -298,6 +323,8 @@ export function SendPicker(props: {
   onAddFolder: () => void
   onRemove: (path: string) => void
   onClose: () => void
+  phone: string
+  onSendPhone: () => void
 }) {
   const [manual, setManual] = useState('')
   const isFolder = (p: string) => !/\.[A-Za-z0-9]{1,8}$/.test(fileName(p)) // heuristic: no extension => folder
@@ -323,6 +350,12 @@ export function SendPicker(props: {
 
         <div className="lbl" style={{ marginTop: 14 }}>Send to {props.discovering ? '(searching…)' : ''}</div>
         <div className="picklist">
+          {props.phone && (
+            <div className="nrow">
+              <span className="ic"><Phone size={18} /></span><span className="dn">{props.phone}</span>
+              <button className="rowbtn" style={{ marginLeft: 'auto' }} onClick={props.onSendPhone}>Send</button>
+            </div>
+          )}
           {props.devices.length === 0 && <div className="muted">No devices found yet. Open Skyvan on the other device, or add it by address below.</div>}
           {props.devices.map((d) => {
             const pairedDev = isPaired(d.name)
