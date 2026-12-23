@@ -1,0 +1,59 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./transfer ./cmd/...
+      - run: go test -race ./transfer ./cmd/...
+
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, platform: darwin/universal, name: Skyvan-macOS }
+          - { os: windows-latest, platform: windows/amd64, name: Skyvan-Windows }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.15.0
+      - run: wails build -platform ${{ matrix.platform }}
+      - run: go test .
+      - name: Package the Mac app
+        if: runner.os == 'macOS'
+        run: |
+          mkdir out
+          mv build/bin/skyvan.app out/Skyvan.app
+          codesign --force --deep --sign - out/Skyvan.app
+          codesign --verify --deep --strict out/Skyvan.app
+          lipo out/Skyvan.app/Contents/MacOS/skyvan -verify_arch x86_64 arm64
+          ditto -c -k --keepParent out/Skyvan.app Skyvan-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            Skyvan-macOS.zip
+            build/bin/skyvan.exe
+          if-no-files-found: error
