@@ -324,7 +324,7 @@ func sendBody(conn net.Conn, file SendFile, meta fileMeta, idx, total int, obs O
 		return fmt.Errorf("read ack: %w", err)
 	}
 	if ack[0] != 0x01 {
-		err := errors.New("receiver reported checksum mismatch")
+		err := errors.New("the other computer could not verify or save the file")
 		obs.FileDone(FileResult{Dir: Sending, Index: idx, Total: total, Name: label, Size: meta.Size, Err: err})
 		return err
 	}

@@ -5,6 +5,9 @@ say so. Dates are when the change shipped as a downloadable build.
 
 ## Unreleased
 
+A sender is now told a file arrived only after the other computer has saved it. Before, a save that
+failed at the last moment, such as on a full disk, could still look like a success to the sender.
+
 Phones can now send and receive files. Connect a phone shows a QR code that opens a page in the
 phone's browser, with nothing to install. The README explains how this is protected and where it is
 weaker than a transfer between two computers.

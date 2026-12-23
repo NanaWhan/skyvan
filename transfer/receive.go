@@ -446,32 +446,28 @@ func (r *Receiver) receiveBody(conn net.Conn, meta fileMeta, idx, total int, obs
 		return fmt.Errorf("read checksum: %w", err)
 	}
 	_ = conn.SetReadDeadline(time.Time{})
-	ok := equal(want, hasher.Sum(nil))
 
-	ackb := byte(0x00)
-	if ok {
-		ackb = 0x01
+	// Save before answering: an ack promises the sender that the file is safely here.
+	var savedTo string
+	if equal(want, hasher.Sum(nil)) {
+		if savedTo, err = target.Commit(); err != nil {
+			err = fmt.Errorf("finish %s: %w", label, err)
+		}
+	} else {
+		err = errors.New("checksum mismatch, file discarded")
 	}
+	ackb := byte(0x01)
+	if err != nil {
+		ackb = 0x00
+		_ = target.Discard()
+	}
+	obs.FileDone(FileResult{Dir: Receiving, Index: idx, Total: total, Name: label, Size: meta.Size, SavedTo: savedTo, Verified: err == nil, Err: err})
+
 	// Give the ack its own short write deadline (not a stale one), then clear it.
 	_ = conn.SetWriteDeadline(time.Now().Add(idleTimeout))
 	_, _ = conn.Write([]byte{ackb})
 	_ = conn.SetWriteDeadline(time.Time{})
-
-	if !ok {
-		_ = target.Discard()
-		err := errors.New("checksum mismatch, file discarded")
-		obs.FileDone(FileResult{Dir: Receiving, Index: idx, Total: total, Name: label, Size: meta.Size, Err: err})
-		return err
-	}
-	savedTo, err := target.Commit()
-	if err != nil {
-		_ = target.Discard()
-		err = fmt.Errorf("finish %s: %w", label, err)
-		obs.FileDone(FileResult{Dir: Receiving, Index: idx, Total: total, Name: label, Size: meta.Size, Err: err})
-		return err
-	}
-	obs.FileDone(FileResult{Dir: Receiving, Index: idx, Total: total, Name: label, Size: meta.Size, SavedTo: savedTo, Verified: true})
-	return nil
+	return err
 }
 
 // pathResolver maps incoming file metadata to a safe on-disk path within the

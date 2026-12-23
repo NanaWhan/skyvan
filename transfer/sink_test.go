@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -114,6 +115,39 @@ func TestReceiveIntoSink(t *testing.T) {
 	defer rec.mu.Unlock()
 	if len(rec.done) != 2 || rec.done[0].SavedTo != "mem://a.bin" || !rec.done[1].Verified {
 		t.Fatalf("FileDone results = %+v", rec.done)
+	}
+}
+
+type failingSink struct{ *memSink }
+
+type failingTarget struct{ FileTarget }
+
+func (s failingSink) Create(name, rel string, size int64) (FileTarget, error) {
+	t, err := s.memSink.Create(name, rel, size)
+	return failingTarget{t}, err
+}
+
+func (failingTarget) Commit() (string, error) { return "", errors.New("disk full") }
+
+// The sender must not be told a file arrived when the receiver could not save it.
+func TestSenderHearsWhenSavingFails(t *testing.T) {
+	sender, recvr, senderStore, recvStore := pairedIdentities(t)
+	port := freePort(t)
+	rcv := &Receiver{
+		Name: "Receiver", Port: port, Identity: recvr, Paired: recvStore, Concurrent: true,
+		NewSink: func(string) FileSink { return failingSink{newMemSink()} },
+	}
+	if err := rcv.Listen(); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go rcv.Serve(ctx)
+	defer rcv.Close()
+
+	files := []SendFile{{Name: "a.txt", Size: 5, Open: bytesSource([]byte("hello"))}}
+	if err := SendFiles(context.Background(), fmt.Sprintf("127.0.0.1:%d", port), files, sender, senderStore, NopObserver{}, 10*time.Second); err == nil {
+		t.Fatal("the sender was told the file arrived")
 	}
 }
 
